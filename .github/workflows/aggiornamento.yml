@@ -2,14 +2,22 @@ name: Aggiornamento Serie A
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '0 */6 * * *'
 
 jobs:
   aggiornamento:
     runs-on: ubuntu-latest
     steps:
-      - name: Verifica API
+      - name: Scarica dati Serie A
         env:
           API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
         run: |
-          curl --fail --silent --show-error -H "X-Auth-Token: $API_KEY" "https://api.football-data.org/v4/competitions/SA/matches" -o /tmp/serie-a.json
-          echo "Collegamento completato"
+          curl --fail --silent --show-error -H "X-Auth-Token: $API_KEY" "https://api.football-data.org/v4/competitions/SA/matches" -o serie-a.json
+
+      - name: Salva dati
+        uses: actions/upload-artifact@v4
+        with:
+          name: serie-a
+          path: serie-a.json
+          retention-days: 1
