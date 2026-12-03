@@ -3,32 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FantaPercento 2.0</title>
+<title>FantaPercento 2.1</title>
 <style>
 *{box-sizing:border-box}
 body{margin:auto;max-width:760px;background:#101b15;color:#f4f8f4;font:16px system-ui;padding:18px}
 h1{color:#a3ed72;font-size:36px;margin-bottom:0}
 h2{font-size:23px}
-small,p{line-height:1.5}
-small{color:#b4c6b8}
+small{color:#b4c6b8;line-height:1.5}
 strong{color:#a3ed72}
-button,select{font:inherit;background:#263b2d;color:white;border:1px solid #526b58;border-radius:12px;padding:12px}
+button,select,input{font:inherit;background:#263b2d;color:white;border:1px solid #526b58;border-radius:12px;padding:12px;max-width:100%}
 button{cursor:pointer}
 button.active{background:#a3ed72;color:#101b15;font-weight:bold}
 nav{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:20px 0}
 article{background:#203126;padding:16px;border-radius:16px;margin:12px 0}
 .line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-select{width:100%;margin:7px 0}
+select,input{width:100%;margin:7px 0}
 progress{width:100%;height:12px;accent-color:#a3ed72}
 label{display:block;margin:12px 0}
 .tag{color:#a3ed72;font-size:12px;letter-spacing:2px}
-.pitch{background:#285b36;border:2px solid #72977a;border-radius:15px;padding:12px;text-align:center}
-.pitchrow{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:18px 0}
-.player{background:#173523;border-radius:9px;padding:9px;font-size:12px}
+.pitch{position:relative;overflow:hidden;background:repeating-linear-gradient(0deg,#286039 0px,#286039 55px,#2e6b40 55px,#2e6b40 110px);border:2px solid #c1d9c3;border-radius:8px;padding:35px 3px;text-align:center}
+.midline{position:absolute;top:50%;left:0;width:100%;border-top:1px solid #c1d9c3}
+.circle{position:absolute;top:50%;left:50%;width:80px;height:80px;border:1px solid #c1d9c3;border-radius:50%;transform:translate(-50%,-50%)}
+.area{position:absolute;left:25%;width:50%;height:65px;border:1px solid #c1d9c3}
+.area.top{top:0;border-top:0}
+.area.bottom{bottom:0;border-bottom:0}
+.goal{position:absolute;left:40%;width:20%;height:18px;border:1px solid white}
+.goal.top{top:0}
+.goal.bottom{bottom:0}
+.pitchrow{position:relative;display:flex;justify-content:center;gap:3px;margin:20px 0;min-height:75px}
+.player{flex:1;min-width:0;max-width:100px;font-size:10px;text-align:center}
+.player span{display:block;overflow-wrap:anywhere;background:#173523;border-radius:5px;padding:3px}
+.shirt{width:40px;height:40px;margin:auto}
+.score{color:#a3ed72;font-size:14px;font-weight:bold}
 </style>
 </head>
 <body>
-<div class="tag">FANTASY FOOTBALL · VERSIONE 2.0</div>
+<div class="tag">FANTASY FOOTBALL · VERSIONE 2.1</div>
 <h1>FantaPercento</h1>
 <p>Schiera. Prevedi. Vinci.</p>
 <article>
@@ -46,19 +56,20 @@ label{display:block;margin:12px 0}
 const teams=['Atalanta','Bologna','Cagliari','Como','Cremonese','Fiorentina','Genoa','Inter','Juventus','Lazio','Lecce','Milan','Napoli','Parma','Pisa','Roma','Sassuolo','Torino','Udinese','Verona'];
 const roles=['P','D','D','D','D','C','C','C','A','A','A','A','C'];
 const base=teams.flatMap((t,j)=>roles.map((r,i)=>({id:j*13+i,n:t+' · '+r+(i+1),t,r,i,j})));
-let rosa=[],history=[];
+const modules=['3-4-3','3-5-2','4-3-3','4-4-2','4-5-1','5-3-2','5-4-1'];
+let rosa=[],records=[];
 try{
 rosa=JSON.parse(localStorage.getItem('rosa')||'[]');
-history=JSON.parse(localStorage.getItem('fpHistory')||'[]');
+records=JSON.parse(localStorage.getItem('fpHistory')||'[]');
 }catch(e){}
 if(!Array.isArray(rosa))rosa=[];
-if(!Array.isArray(history))history=[];
-let round=1,tab='Formazioni',team=0,role='Tutti',a=0,b=1;
+if(!Array.isArray(records))records=[];
+let round=1,tab='Formazioni',team=0,role='Tutti',a=0,b=1,modulo='Auto',query='';
 const main=document.getElementById('main');
 function save(){
 try{
 localStorage.setItem('rosa',JSON.stringify(rosa));
-localStorage.setItem('fpHistory',JSON.stringify(history));
+localStorage.setItem('fpHistory',JSON.stringify(records));
 }catch(e){}
 }
 function stats(p){
@@ -69,8 +80,11 @@ let start=p.i<11?75+seed%25:25+seed%35;
 let vote=Math.round(35+form*.45-difficulty*.12);
 let goal=p.r==='A'?12+seed%30:p.r==='C'?5+seed%18:p.r==='D'?2+seed%8:0;
 let assist=p.r==='P'?0:5+seed%22;
-let score=Math.round(start*(vote*.6+goal*.25+assist*.15)/100);
-return {...p,form,difficulty,start,vote,goal,assist,score};
+let clean=15+seed%50;
+let saves=2+seed%5;
+let bonus=p.r==='P'?clean:p.r==='D'?(clean+goal+assist)/3:(goal+assist)/2;
+let score=Math.round(start*(vote*.7+bonus*.3)/100);
+return {...p,form,difficulty,start,vote,goal,assist,clean,saves,score};
 }
 function players(){return base.map(stats)}
 function change(n){
@@ -89,50 +103,88 @@ return `<article>
 <p>Indice demo: <strong>${p.score}/100</strong></p>
 ${bar('Titolarità simulata',p.start)}
 ${bar('Voto ≥ 6,5 se a voto',p.vote)}
-${bar('Gol se in campo',p.goal)}
-${bar('Assist se in campo',p.assist)}
+${p.r==='P'?bar('Porta inviolata se in campo',p.clean)+'<p>Parate simulate: '+p.saves+'</p>':bar('Gol se in campo',p.goal)+bar('Assist se in campo',p.assist)}
+${p.r==='D'?bar('Porta inviolata se in campo',p.clean):''}
 <small>Forma simulata: ${p.form}/100 · Difficoltà: ${p.difficulty}/100</small>
 </article>`;
 }
 function filter(){
 return '<select onchange="role=this.value;render()">'+['Tutti','P','D','C','A'].map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')+'</select>';
 }
+function searchbox(){
+return '<input id="search" placeholder="Cerca giocatore o squadra" oninput="query=this.value;refreshList()"><div id="results"></div>';
+}
+function refreshList(){
+let el=document.getElementById('results');
+if(!el)return;
+let ps=players().filter(p=>(role==='Tutti'||p.r===role)&&p.n.toLowerCase().includes(query.toLowerCase()));
+if(tab==='La mia rosa'&&!query)ps=ps.filter(p=>rosa.includes(p.id));
+ps.sort((a,b)=>b.score-a.score);
+el.innerHTML=ps.slice(0,tab==='Top player'?30:260).map(card).join('')||'<p>Nessun giocatore trovato.</p>';
+}
+function shirt(p){
+let c=p.r==='P'?'#f4c84a':'#a3ed72';
+return `<svg class="shirt" viewBox="0 0 64 64"><path d="M22 6 L12 10 L2 24 L14 32 L20 25 L20 58 L44 58 L44 25 L50 32 L62 24 L52 10 L42 6 Q32 20 22 6Z" fill="${c}" stroke="#101b15" stroke-width="2"/><text x="32" y="40" font-size="18" text-anchor="middle" fill="#101b15">${p.r}</text></svg>`;
+}
+function calculate(ps,m){
+let counts=[1,...m.split('-').map(Number)];
+let groups=['P','D','C','A'].map((r,i)=>ps.filter(p=>p.r===r).sort((a,b)=>b.score-a.score).slice(0,counts[i]));
+let selected=groups.flat();
+return {m,groups,selected,count:selected.length,total:selected.reduce((s,p)=>s+p.score,0)};
+}
 function lineup(ps){
-let sorted=ps.filter(p=>rosa.includes(p.id)).sort((a,b)=>b.score-a.score);
-let groups=['P','D','C','A'].map((r,i)=>sorted.filter(p=>p.r===r).slice(0,[1,4,3,3][i]));
-let count=groups.flat().length;
-return `<article><h3>Formazione consigliata · 4-3-3</h3>
-<p>${count}/11 giocatori disponibili</p>
-<div class="pitch">${groups.slice().reverse().map(g=>'<div class="pitchrow">'+g.map(p=>`<div class="player">⚽<br>${p.n}<br><strong>${p.score}</strong></div>`).join('')+'</div>').join('')}</div>
-${count<11?'<p>Aggiungi altri giocatori nei ruoli mancanti.</p>':''}
-<small>Selezione per indice simulato, senza vincoli di lega.</small></article>`;
+let squad=ps.filter(p=>rosa.includes(p.id));
+let choices=modules.map(m=>calculate(squad,m)).sort((a,b)=>b.count-a.count||b.total-a.total);
+let best=modulo==='Auto'?choices[0]:calculate(squad,modulo);
+let bench=squad.filter(p=>!best.selected.some(x=>x.id===p.id)).sort((a,b)=>b.score-a.score);
+return `<article>
+<h3>Schiera la formazione migliore</h3>
+<select onchange="modulo=this.value;render()">${['Auto',...modules].map(m=>`<option value="${m}" ${modulo===m?'selected':''}>${m==='Auto'?'Modulo automatico':m}</option>`).join('')}</select>
+<h3>Modulo ${best.m}</h3>
+<p>${best.count}/11 giocatori disponibili</p>
+<p>Indice totale demo: <strong>${best.total}</strong></p>
+<div class="pitch">
+<div class="midline"></div><div class="circle"></div>
+<div class="area top"></div><div class="area bottom"></div>
+<div class="goal top"></div><div class="goal bottom"></div>
+${best.groups.slice().reverse().map(g=>'<div class="pitchrow">'+g.map(p=>`<div class="player">${shirt(p)}<span>${p.n}<br><b class="score">${p.score}</b></span></div>`).join('')+'</div>').join('')}
+</div>
+${best.count<11?'<p>Rosa incompleta: aggiungi giocatori nei ruoli mancanti.</p>':''}
+<h3>Panchina e riserve</h3>
+${bench.map(p=>`<p>${p.n} · <strong>${p.score}</strong></p>`).join('')||'<p>Nessuna riserva disponibile.</p>'}
+<small>Scelta basata sull’indice simulato. Nessun vincolo specifico di lega.</small>
+</article>`;
 }
 function record(id){
 let p=stats(base[id]);
-history.unshift({round,n:p.n,score:p.score});
-history=history.slice(0,100);
-save();render();
+records.unshift({round,n:p.n,score:p.score});
+records=records.slice(0,100);
+save();
+alert('Consiglio salvato nello storico!');
+render();
 }
 function render(){
 let ps=players();
 document.getElementById('round').textContent=round+'ª giornata';
-document.getElementById('nav').innerHTML=['Formazioni','Top player','Chi schiero?','La mia rosa','Statistiche','Storico'].map(t=>`<button class="${tab===t?'active':''}" onclick="tab='${t}';render()">${t}</button>`).join('');
+document.getElementById('nav').innerHTML=['Formazioni','Top player','Chi schiero?','La mia rosa','Statistiche','Storico'].map(t=>`<button class="${tab===t?'active':''}" onclick="tab='${t}';query='';role='Tutti';render()">${t}</button>`).join('');
 if(tab==='Formazioni'){
 main.innerHTML='<h2>Probabili formazioni demo</h2><small>Squadre di riferimento 2025/26, non aggiornate alla stagione corrente.</small><select onchange="team=+this.value;render()">'+teams.map((t,i)=>`<option value="${i}" ${i===team?'selected':''}>${t}</option>`).join('')+'</select><h3>Undici ipotetico · 4-3-3</h3>'+ps.slice(team*13,team*13+11).map(card).join('')+'<h3>Alternative</h3>'+ps.slice(team*13+11,team*13+13).map(card).join('');
 }else if(tab==='Top player'){
-main.innerHTML='<h2>Top player della giornata</h2>'+filter()+ps.filter(p=>role==='Tutti'||p.r===role).sort((a,b)=>b.score-a.score).slice(0,30).map(card).join('');
+main.innerHTML='<h2>Top player della giornata</h2>'+filter()+searchbox();
 }else if(tab==='Chi schiero?'){
 const opts=k=>ps.map(p=>`<option value="${p.id}" ${p.id===k?'selected':''}>${p.n}</option>`).join('');
 let x=ps[a],y=ps[b],best=x.score>=y.score?x:y;
-main.innerHTML='<h2>Confronta giocatori</h2><select onchange="a=+this.value;render()">'+opts(a)+'</select><select onchange="b=+this.value;render()">'+opts(b)+'</select><article><strong>'+(x.score===y.score?'Parità di indice':'Consiglio demo: '+best.n)+'</strong><p>Differenza: '+Math.abs(x.score-y.score)+' punti indice. Il punteggio combina titolarità, voto e bonus simulati.</p><button onclick="record('+best.id+')">Salva nello storico</button></article>'+card(x)+card(y);
+main.innerHTML='<h2>Confronta giocatori</h2><select onchange="a=+this.value;render()">'+opts(a)+'</select><select onchange="b=+this.value;render()">'+opts(b)+'</select><article><strong>'+(x.score===y.score?'Parità di indice':'Consiglio demo: '+best.n)+'</strong><p>Differenza: '+Math.abs(x.score-y.score)+' punti indice.</p><small>Confronto basato su titolarità, voto e bonus simulati. Preferire confronti tra giocatori dello stesso ruolo.</small><p><button onclick="record('+best.id+')">Salva nello storico</button></p></article>'+card(x)+card(y);
 }else if(tab==='La mia rosa'){
-main.innerHTML='<h2>La mia rosa</h2><p>'+rosa.length+' giocatori selezionati</p>'+lineup(ps)+filter()+ps.filter(p=>rosa.includes(p.id)&&(role==='Tutti'||role===p.r)).sort((a,b)=>b.score-a.score).map(card).join('')+(rosa.length?'':'<p>Premi la stella accanto ai giocatori per aggiungerli.</p>');
+main.innerHTML='<h2>La mia rosa</h2><p>'+rosa.length+' giocatori selezionati</p>'+lineup(ps)+'<h3>Cerca e aggiungi giocatori</h3><small>Cerca una squadra o un giocatore demo e premi la stella.</small>'+filter()+searchbox();
 }else if(tab==='Statistiche'){
 let top=ps.slice().sort((a,b)=>b.score-a.score)[0];
 main.innerHTML='<h2>Statistiche dimostrative</h2><article><p>Squadre: <strong>'+teams.length+'</strong></p><p>Giocatori fittizi: <strong>'+ps.length+'</strong></p><p>Giornata: <strong>'+round+'</strong></p></article><h3>Miglior indice simulato</h3>'+card(top);
 }else{
-main.innerHTML='<h2>Storico</h2><small>Consigli demo salvati sul dispositivo. Affidabilità non ancora misurabile senza risultati reali.</small>'+history.map(h=>`<article><b>${h.round}ª giornata</b><p>${h.n}</p><strong>Indice ${h.score}/100</strong></article>`).join('')+(history.length?'':'<p>Nessun consiglio salvato. Usa Chi schiero? per iniziare.</p>');
+main.innerHTML='<h2>Storico</h2><small>Consigli demo salvati sul dispositivo. Affidabilità non ancora misurabile senza risultati reali. Gli indici precedenti possono usare una formula diversa.</small>'+records.map(h=>`<article><b>${h.round}ª giornata</b><p>${h.n}</p><strong>Indice ${h.score}/100</strong></article>`).join('')+(records.length?'':'<p>Nessun consiglio salvato.</p>');
 }
+let search=document.getElementById('search');
+if(search){search.value=query;refreshList()}
 }
 render();
 </script>
