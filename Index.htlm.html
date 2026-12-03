@@ -1,2 +1,140 @@
-<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FantaPercento</title><link rel="manifest" href="manifest.json"><style>*{box-sizing:border-box}body{margin:auto;max-width:760px;background:#101b15;color:#f4f8f4;font:16px system-ui;padding:20px}h1{color:#a3ed72}small{color:#b4c6b8}button,select,input{font:inherit;background:#263b2d;color:white;border:1px solid #526b58;border-radius:10px;padding:12px;max-width:100%}button{cursor:pointer}nav{display:flex;flex-wrap:wrap;gap:7px;margin:20px 0}article{background:#203126;padding:16px;border-radius:14px;margin:12px 0}label{display:block;margin:10px 0}progress{width:100%;accent-color:#a3ed72}strong{color:#a3ed72}.line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}select{width:100%;margin:5px 0}</style><h1>FantaPercento</h1><p>Schiera. Prevedi. Vinci.</p><article><strong>Modalità dimostrativa</strong><p>Nessun dato reale o previsione validata. Squadre configurabili; giocatori fittizi.</p><div class="line"><button onclick="change(-1)">‹</button><b id="round"></b><button onclick="change(1)">›</button></div><small>La giornata è un selettore: i dati demo non cambiano.</small></article><nav id="nav"></nav><main id="main"></main><script>
-const teams=['Atalanta','Bologna','Cagliari','Como','Cremonese','Fiorentina','Genoa','Inter','Juventus','Lazio','Lecce','Milan','Napoli','Parma','Pisa','Roma','Sassuolo','Torino','Udinese','Verona'];const roles=['P','D','D','D','D','C','C','C','A','A','A','A','C'];const players=teams.flatMap((t,j)=>roles.map((r,i)=>({id:j*13+i,n:t+' · '+r+(i+1),t,r,p:i<11?80+(i*7+j)%20:35+j%20,v:40+(i*11+j*3)%45,b:10+(i*9+j)%45})));let rosa=[];try{rosa=JSON.parse(localStorage.getItem('rosa')||'[]')}catch{}let round=1,tab='Formazioni',team=0,role='Tutti',a=0,b=1;const main=document.getElementById('main');const idx=p=>Math.round(p.p*(.7*p.v+.3*p.b)/100);function change(n){round=Math.max(1,Math.min(38,round+n));render()}function toggle(id){rosa=rosa.includes(id)?rosa.filter(x=>x!==id):[...rosa,id];try{localStorage.setItem('rosa',JSON.stringify(rosa))}catch{}render()}function card(p){return `<article><div class="line"><b>${p.n}</b><button onclick="toggle(${p.id})">${rosa.includes(p.id)?'★':'☆'}</button><strong>Indice ${idx(p)}</strong></div>${[['Presenza',p.p],['Voto ≥ 6,5 (se a voto)',p.v],['Bonus (se a voto)',p.b]].map(([n,v])=>`<label>${n}: ${v}%<progress max="100" value="${v}"></progress></label>`).join('')}<small>Rischio senza voto: non stimato</small></article>`}function render(){document.getElementById('round').textContent=round+'ª giornata';document.getElementById('nav').innerHTML=['Formazioni','Top player','Chi schiero?','La mia rosa'].map(t=>`<button onclick="tab='${t}';render()">${t===tab?'● ':''}${t}</button>`).join('');if(tab==='Formazioni'){main.innerHTML='<h2>Probabili formazioni (demo)</h2><small>Elenco squadre di riferimento 2025/26, non verificato per la stagione corrente.</small><select onchange="team=+this.value;render()">'+teams.map((t,i)=>`<option value="${i}" ${i===team?'selected':''}>${t}</option>`).join('')+'</select><h3>Undici ipotetico · 4-3-3</h3>'+players.slice(team*13,team*13+11).map(card).join('')+'<h3>Alternative e ballottaggi simulati</h3>'+players.slice(team*13+11,team*13+13).map(card).join('')}else if(tab==='Chi schiero?'){const options=k=>players.map(p=>`<option value="${p.id}" ${p.id===k?'selected':''}>${p.n}</option>`).join('');main.innerHTML='<h2>Confronto</h2><select onchange="a=+this.value;render()">'+options(a)+'</select><select onchange="b=+this.value;render()">'+options(b)+'</select><article><strong>Consiglio demo: '+(idx(players[a])===idx(players[b])?'Parità':idx(players[a])>idx(players[b])?players[a].n:players[b].n)+'</strong></article>'+card(players[a])+card(players[b])}else{main.innerHTML='<h2>'+tab+'</h2><select onchange="role=this.value;render()">'+['Tutti','P','D','C','A'].map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')+'</select>'+players.filter(p=>(tab==='Top player'||rosa.includes(p.id))&&(role==='Tutti'||role===p.r)).sort((a,b)=>idx(b)-idx(a)).slice(0,tab==='Top player'?30:260).map(card).join('')+(tab==='La mia rosa'&&!rosa.length?'<p>Premi la stella accanto a un giocatore per aggiungerlo.</p>':'')}}render();if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});</script></html>
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FantaPercento 2.0</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:760px;background:#101b15;color:#f4f8f4;font:16px system-ui;padding:18px}
+h1{color:#a3ed72;font-size:36px;margin-bottom:0}
+h2{font-size:23px}
+small,p{line-height:1.5}
+small{color:#b4c6b8}
+strong{color:#a3ed72}
+button,select{font:inherit;background:#263b2d;color:white;border:1px solid #526b58;border-radius:12px;padding:12px}
+button{cursor:pointer}
+button.active{background:#a3ed72;color:#101b15;font-weight:bold}
+nav{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:20px 0}
+article{background:#203126;padding:16px;border-radius:16px;margin:12px 0}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+select{width:100%;margin:7px 0}
+progress{width:100%;height:12px;accent-color:#a3ed72}
+label{display:block;margin:12px 0}
+.tag{color:#a3ed72;font-size:12px;letter-spacing:2px}
+.pitch{background:#285b36;border:2px solid #72977a;border-radius:15px;padding:12px;text-align:center}
+.pitchrow{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:18px 0}
+.player{background:#173523;border-radius:9px;padding:9px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="tag">FANTASY FOOTBALL · VERSIONE 2.0</div>
+<h1>FantaPercento</h1>
+<p>Schiera. Prevedi. Vinci.</p>
+<article>
+<strong>MODALITÀ DEMO</strong>
+<p>Giocatori fittizi e statistiche simulate. Nessuna previsione reale o validata.</p>
+<div class="line">
+<button onclick="change(-1)">‹</button>
+<b id="round"></b>
+<button onclick="change(1)">›</button>
+</div>
+</article>
+<nav id="nav"></nav>
+<main id="main"></main>
+<script>
+const teams=['Atalanta','Bologna','Cagliari','Como','Cremonese','Fiorentina','Genoa','Inter','Juventus','Lazio','Lecce','Milan','Napoli','Parma','Pisa','Roma','Sassuolo','Torino','Udinese','Verona'];
+const roles=['P','D','D','D','D','C','C','C','A','A','A','A','C'];
+const base=teams.flatMap((t,j)=>roles.map((r,i)=>({id:j*13+i,n:t+' · '+r+(i+1),t,r,i,j})));
+let rosa=[],history=[];
+try{
+rosa=JSON.parse(localStorage.getItem('rosa')||'[]');
+history=JSON.parse(localStorage.getItem('fpHistory')||'[]');
+}catch(e){}
+if(!Array.isArray(rosa))rosa=[];
+if(!Array.isArray(history))history=[];
+let round=1,tab='Formazioni',team=0,role='Tutti',a=0,b=1;
+const main=document.getElementById('main');
+function save(){
+try{
+localStorage.setItem('rosa',JSON.stringify(rosa));
+localStorage.setItem('fpHistory',JSON.stringify(history));
+}catch(e){}
+}
+function stats(p){
+let seed=(p.id*73+round*37)%101;
+let form=40+(seed*3)%60;
+let difficulty=20+(p.j*17+round*13)%70;
+let start=p.i<11?75+seed%25:25+seed%35;
+let vote=Math.round(35+form*.45-difficulty*.12);
+let goal=p.r==='A'?12+seed%30:p.r==='C'?5+seed%18:p.r==='D'?2+seed%8:0;
+let assist=p.r==='P'?0:5+seed%22;
+let score=Math.round(start*(vote*.6+goal*.25+assist*.15)/100);
+return {...p,form,difficulty,start,vote,goal,assist,score};
+}
+function players(){return base.map(stats)}
+function change(n){
+round=Math.max(1,Math.min(38,round+n));render();
+}
+function toggle(id){
+rosa=rosa.includes(id)?rosa.filter(x=>x!==id):[...rosa,id];
+save();render();
+}
+function bar(n,v){
+return `<label>${n}: <strong>${v}%</strong><progress max="100" value="${v}"></progress></label>`;
+}
+function card(p){
+return `<article>
+<div class="line"><b>${p.n}</b><button onclick="toggle(${p.id})">${rosa.includes(p.id)?'★':'☆'}</button></div>
+<p>Indice demo: <strong>${p.score}/100</strong></p>
+${bar('Titolarità simulata',p.start)}
+${bar('Voto ≥ 6,5 se a voto',p.vote)}
+${bar('Gol se in campo',p.goal)}
+${bar('Assist se in campo',p.assist)}
+<small>Forma simulata: ${p.form}/100 · Difficoltà: ${p.difficulty}/100</small>
+</article>`;
+}
+function filter(){
+return '<select onchange="role=this.value;render()">'+['Tutti','P','D','C','A'].map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')+'</select>';
+}
+function lineup(ps){
+let sorted=ps.filter(p=>rosa.includes(p.id)).sort((a,b)=>b.score-a.score);
+let groups=['P','D','C','A'].map((r,i)=>sorted.filter(p=>p.r===r).slice(0,[1,4,3,3][i]));
+let count=groups.flat().length;
+return `<article><h3>Formazione consigliata · 4-3-3</h3>
+<p>${count}/11 giocatori disponibili</p>
+<div class="pitch">${groups.slice().reverse().map(g=>'<div class="pitchrow">'+g.map(p=>`<div class="player">⚽<br>${p.n}<br><strong>${p.score}</strong></div>`).join('')+'</div>').join('')}</div>
+${count<11?'<p>Aggiungi altri giocatori nei ruoli mancanti.</p>':''}
+<small>Selezione per indice simulato, senza vincoli di lega.</small></article>`;
+}
+function record(id){
+let p=stats(base[id]);
+history.unshift({round,n:p.n,score:p.score});
+history=history.slice(0,100);
+save();render();
+}
+function render(){
+let ps=players();
+document.getElementById('round').textContent=round+'ª giornata';
+document.getElementById('nav').innerHTML=['Formazioni','Top player','Chi schiero?','La mia rosa','Statistiche','Storico'].map(t=>`<button class="${tab===t?'active':''}" onclick="tab='${t}';render()">${t}</button>`).join('');
+if(tab==='Formazioni'){
+main.innerHTML='<h2>Probabili formazioni demo</h2><small>Squadre di riferimento 2025/26, non aggiornate alla stagione corrente.</small><select onchange="team=+this.value;render()">'+teams.map((t,i)=>`<option value="${i}" ${i===team?'selected':''}>${t}</option>`).join('')+'</select><h3>Undici ipotetico · 4-3-3</h3>'+ps.slice(team*13,team*13+11).map(card).join('')+'<h3>Alternative</h3>'+ps.slice(team*13+11,team*13+13).map(card).join('');
+}else if(tab==='Top player'){
+main.innerHTML='<h2>Top player della giornata</h2>'+filter()+ps.filter(p=>role==='Tutti'||p.r===role).sort((a,b)=>b.score-a.score).slice(0,30).map(card).join('');
+}else if(tab==='Chi schiero?'){
+const opts=k=>ps.map(p=>`<option value="${p.id}" ${p.id===k?'selected':''}>${p.n}</option>`).join('');
+let x=ps[a],y=ps[b],best=x.score>=y.score?x:y;
+main.innerHTML='<h2>Confronta giocatori</h2><select onchange="a=+this.value;render()">'+opts(a)+'</select><select onchange="b=+this.value;render()">'+opts(b)+'</select><article><strong>'+(x.score===y.score?'Parità di indice':'Consiglio demo: '+best.n)+'</strong><p>Differenza: '+Math.abs(x.score-y.score)+' punti indice. Il punteggio combina titolarità, voto e bonus simulati.</p><button onclick="record('+best.id+')">Salva nello storico</button></article>'+card(x)+card(y);
+}else if(tab==='La mia rosa'){
+main.innerHTML='<h2>La mia rosa</h2><p>'+rosa.length+' giocatori selezionati</p>'+lineup(ps)+filter()+ps.filter(p=>rosa.includes(p.id)&&(role==='Tutti'||role===p.r)).sort((a,b)=>b.score-a.score).map(card).join('')+(rosa.length?'':'<p>Premi la stella accanto ai giocatori per aggiungerli.</p>');
+}else if(tab==='Statistiche'){
+let top=ps.slice().sort((a,b)=>b.score-a.score)[0];
+main.innerHTML='<h2>Statistiche dimostrative</h2><article><p>Squadre: <strong>'+teams.length+'</strong></p><p>Giocatori fittizi: <strong>'+ps.length+'</strong></p><p>Giornata: <strong>'+round+'</strong></p></article><h3>Miglior indice simulato</h3>'+card(top);
+}else{
+main.innerHTML='<h2>Storico</h2><small>Consigli demo salvati sul dispositivo. Affidabilità non ancora misurabile senza risultati reali.</small>'+history.map(h=>`<article><b>${h.round}ª giornata</b><p>${h.n}</p><strong>Indice ${h.score}/100</strong></article>`).join('')+(history.length?'':'<p>Nessun consiglio salvato. Usa Chi schiero? per iniziare.</p>');
+}
+}
+render();
+</script>
+</body>
+</html>
