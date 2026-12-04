@@ -447,5 +447,411 @@ render();
 })();
 </script>
 
+<script>
+/* FANTAPERCENTO 2.3 */
+(function(){
+
+function config23(){
+let c={difesa:true,capitano:true,
+allenatore:true,soglie:[6,6.5,7],
+bonus:[1,3,5],mister:[],
+portaInviolata:true};
+try{
+Object.assign(c,JSON.parse(
+localStorage.getItem("fpConfig22")||"{}"));
+}catch(e){}
+c.portaInviolata=
+localStorage.getItem("fpClean23")!=="false";
+return c;
+}
+
+window.fpClean23=function(){
+localStorage.setItem("fpClean23",
+String(!config23().portaInviolata));
+render();
+};
+
+function clamp23(x,min,max){
+return Math.max(min,Math.min(max,x));
+}
+
+const stats22=stats;
+
+stats=function(p){
+let x=stats22(p);
+let c=config23();
+let seed=Array.from(String(p.id))
+.reduce((s,k)=>s+k.charCodeAt(0),0);
+seed=(seed*17+round*31)%101;
+
+x.clean=25+seed%41;
+x.subiti=-Math.log(x.clean/100);
+x.parata=2+seed%6;
+x.cleanBonus=c.portaInviolata?
+x.clean/100:0;
+
+if(p.r==="P"){
+x.fv=x.media-x.subiti+
+x.cleanBonus+3*x.parata/100-
+x.giallo/200;
+}
+
+x.atteso=x.fv*(1-x.sv/100);
+
+let alta=clamp23(
+(x.media-5.5)/4,0.05,0.5);
+let bassa=clamp23(
+(6.7-x.media)/4,0.03,0.4);
+
+x.cap23=(alta-bassa)*
+(1-x.sv/100);
+
+return x;
+};
+
+const card22=card;
+
+card=function(p){
+let html=card22(p);
+
+if(p.r==="P"){
+html=html.replace("</article>",
+`<hr>
+<h3>Analisi portiere</h3>
+${bar("Porta inviolata",p.clean)}
+${bar("Rigore parato",p.parata)}
+<p>Gol subiti attesi:
+<strong>${p.subiti.toFixed(2)}</strong></p>
+<p>Bonus porta inviolata:
+<strong>+${p.cleanBonus.toFixed(2)}</strong></p>
+</article>`);
+}
+return html;
+};
+
+function mister23(){
+return teams.map((t,i)=>{
+let seed=(i*17+round*13)%51;
+let v=25+seed;
+let p=Math.min(20+seed%11,100-v);
+let s=100-v-p;
+
+let gol=0.15+seed%10/100;
+let assist=0.1+seed%8/100;
+
+let punti=(3*v+p)/100+
+gol+assist*0.5-0.145;
+
+return {t,i,v,p,s,punti};
+}).sort((a,b)=>b.punti-a.punti);
+}
+
+function random23(seed){
+return function(){
+seed=(seed*1664525+1013904223)>>>0;
+return seed/4294967296;
+};
+}
+
+function voto23(p,rng){
+let z=(rng()+rng()+rng()-1.5)*1.5;
+return clamp23(
+Math.round((p.media+z)*2)/2,4,9);
+}
+
+function difesa23(x,c){
+let fasce=[0,0,0,0];
+let bonus=0;
+let rng=random23(12345+round);
+let prove=400;
+
+if(!c.difesa||!x.groups[0].length||
+x.groups[1].length<4){
+return {bonus:0,fasce:[100,0,0,0]};
+}
+
+for(let i=0;i<prove;i++){
+let port=x.groups[0][0];
+let presente=rng()>=port.sv/100;
+let dif=x.groups[1].filter(
+p=>rng()>=p.sv/100)
+.map(p=>voto23(p,rng))
+.sort((a,b)=>b-a);
+
+let fascia=0;
+
+if(presente&&dif.length>=4){
+let media=(voto23(port,rng)+
+dif[0]+dif[1]+dif[2])/4;
+
+c.soglie.forEach((s,j)=>{
+if(media>=s)fascia=j+1;
+});
+}
+
+fasce[fascia]++;
+bonus+=fascia?c.bonus[fascia-1]:0;
+}
+
+return {
+bonus:bonus/prove,
+fasce:fasce.map(v=>v/prove*100)
+};
+}
+
+const calc22=calculate;
+
+calculate=function(ps,m){
+let x=calc22(ps,m);
+let c=config23();
+
+let d=difesa23(x,c);
+x.dif=d.bonus;
+x.fasce=d.fasce;
+
+x.cap=x.selected.slice()
+.sort((a,b)=>b.cap23-a.cap23)[0];
+
+x.capBonus=c.capitano&&x.cap?
+x.cap.cap23:0;
+
+x.base23=x.selected.reduce(
+(s,p)=>s+p.atteso,0);
+
+x.clean23=x.groups[0].reduce(
+(s,p)=>s+p.cleanBonus*
+(1-p.sv/100),0);
+
+x.tot22=x.base23+x.dif+x.capBonus;
+
+return x;
+};
+
+function num23(n){
+return Number(n).toFixed(2);
+}
+
+function segno23(n){
+return (n>=0?"+":"")+num23(n);
+}
+
+function testa23(x,y){
+let rng=random23(7890+round);
+let w=0,l=0,d=0;
+let prove=1000;
+
+function fv(p){
+if(rng()<p.sv/100)return null;
+let v=voto23(p,rng);
+
+if(p.r==="P"){
+if(rng()<p.clean/100){
+v+=config23().portaInviolata?1:0;
+}else{
+v-=1;
+if(rng()<0.3)v-=1;
+}
+if(rng()<p.parata/100)v+=3;
+}else{
+if(rng()<p.goal/100)v+=3;
+if(rng()<p.assist/100)v+=1;
+}
+if(rng()<p.giallo/100)v-=0.5;
+return v;
+}
+
+for(let i=0;i<prove;i++){
+let a=fv(x),b=fv(y);
+
+if(a===null&&b===null)d++;
+else if(a===null)l++;
+else if(b===null)w++;
+else if(a>b)w++;
+else if(b>a)l++;
+else d++;
+}
+
+return {w:w/prove*100,
+l:l/prove*100,d:d/prove*100};
+}
+
+const render22=render;
+
+render=function(){
+
+render22();
+
+document.title="FantaPercento 2.3";
+
+let tag=document.querySelector(".tag");
+if(tag)tag.textContent=
+"FANTASY FOOTBALL · VERSIONE 2.3";
+
+let c=config23();
+
+if(tab==="Impostazioni"){
+main.insertAdjacentHTML("beforeend",
+`<article>
+<h3>Regolamento portiere</h3>
+<p>Porta inviolata: +1 punto</p>
+<button onclick="fpClean23()">
+${c.portaInviolata?"ATTIVO":"DISATTIVO"}
+</button>
+<p>Gol subito: -1 punto</p>
+<p>Rigore parato: +3 punti</p>
+</article>`);
+}
+
+if(tab==="Allenatori"){
+let ms=mister23();
+let cards=main.querySelectorAll("article");
+
+cards.forEach(el=>{
+let nome=el.querySelector("b");
+if(!nome)return;
+
+let m=ms.find(x=>x.t===nome.textContent);
+if(!m)return;
+
+let paragraphs=el.querySelectorAll("p");
+paragraphs.forEach(p=>{
+if(p.textContent.includes("Punti attesi")){
+p.innerHTML=
+"Punti attesi: <strong>"+
+segno23(m.punti)+"</strong>";
+}
+});
+});
+
+let best=ms.find(m=>c.mister.includes(m.i));
+
+main.insertAdjacentHTML("afterbegin",
+`<article>
+<h3>Allenatore consigliato</h3>
+<p><strong>${best?best.t:
+"Seleziona un allenatore"}</strong></p>
+<p>Punteggio previsto:
+<strong>${best?segno23(best.punti):
+"—"}</strong></p>
+</article>`);
+}
+
+if(tab==="La mia rosa"){
+
+let ps=players().filter(
+p=>rosa.includes(p.id));
+
+let choices=modules.map(
+m=>calculate(ps,m))
+.sort((a,b)=>b.count-a.count||
+b.tot22-a.tot22);
+
+let best=modulo==="Auto"?choices[0]:
+calculate(ps,modulo);
+
+let coach=mister23().find(
+m=>c.mister.includes(m.i));
+
+let allen=c.allenatore&&coach?
+coach.punti:0;
+
+let totale=best.tot22+allen;
+
+let target=Array.from(
+main.querySelectorAll("article"))
+.find(el=>el.querySelector("h3")&&
+el.querySelector("h3").textContent===
+"Analisi formazione 2.2");
+
+let html=`
+<h3>Analisi formazione 2.3</h3>
+<p>Modulo consigliato:
+<strong>${best.m}</strong></p>
+
+<p>Fantavoto titolari:
+<strong>${num23(best.base23)}</strong></p>
+
+<p>Di cui bonus porta inviolata:
+<strong>${segno23(best.clean23)}</strong></p>
+
+<p>Modificatore difesa:
+<strong>${segno23(best.dif)}</strong></p>
+
+<p>Bonus capitano:
+<strong>${segno23(best.capBonus)}</strong></p>
+
+<p>Bonus allenatore:
+<strong>${segno23(allen)}</strong></p>
+
+<hr>
+
+<h2>Totale previsto:
+<strong>${num23(totale)}</strong></h2>
+
+<p>Media difesa stimata:
+${num23(best.media)}</p>
+
+<p>Capitano:
+<strong>${c.capitano&&best.cap?
+best.cap.n:"Disattivato o assente"}
+</strong></p>
+
+<p>Allenatore:
+<strong>${c.allenatore?
+(coach?coach.t:"Da selezionare"):
+"Disattivato"}</strong></p>
+
+<h3>Probabilità modificatore</h3>
+
+${bar("Nessun bonus",
+Math.round(best.fasce[0]))}
+
+${bar("+"+c.bonus[0]+" punti",
+Math.round(best.fasce[1]))}
+
+${bar("+"+c.bonus[1]+" punti",
+Math.round(best.fasce[2]))}
+
+${bar("+"+c.bonus[2]+" punti",
+Math.round(best.fasce[3]))}
+
+<small>Simulazione demo.
+Il bonus porta inviolata è già
+compreso nel fantavoto dei titolari.
+Le stime non sono previsioni reali.</small>`;
+
+if(target)target.innerHTML=html;
+else main.insertAdjacentHTML(
+"beforeend","<article>"+html+"</article>");
+}
+
+if(tab==="Chi schiero?"){
+let ps=players(),x=ps[a],y=ps[b];
+
+if(x&&y){
+let t=testa23(x,y);
+
+let best=t.w>=t.l?x:y;
+
+main.insertAdjacentHTML("afterbegin",
+`<article>
+<h3>Testa a Testa 2.3</h3>
+${bar(x.n,Math.round(t.w))}
+${bar(y.n,Math.round(t.l))}
+${bar("Pareggio",Math.round(t.d))}
+<p>Giocatore consigliato:
+<strong>${best.n}</strong></p>
+<small>Probabilità simulate.
+Un giocatore con voto prevale
+su un giocatore senza voto.</small>
+</article>`);
+}
+}
+};
+
+render();
+})();
+</script>
+
 </body>
 </html>
