@@ -188,5 +188,264 @@ if(search){search.value=query;refreshList()}
 }
 render();
 </script>
+ 
+<script>
+/* FANTAPERCENTO 2.2 */
+(function(){
+document.title="FantaPercento 2.2";
+document.querySelector(".tag").textContent=
+"FANTASY FOOTBALL · VERSIONE 2.2";
+
+let cfg={difesa:true,capitano:true,
+allenatore:true,soglie:[6,6.5,7],
+bonus:[1,3,5],mister:[]};
+
+try{
+Object.assign(cfg,JSON.parse(
+localStorage.getItem("fpConfig22")||"{}"));
+}catch(e){}
+
+function salva22(){
+localStorage.setItem("fpConfig22",
+JSON.stringify(cfg));
+}
+
+const stats21=stats;
+stats=function(p){
+let x=stats21(p);
+let seed=(p.id*73+round*37)%101;
+x.sv=Math.max(2,Math.round((100-x.start)*0.7));
+x.media=5.5+x.vote/100*1.5;
+x.giallo=5+seed%25;
+x.fv=x.media+3*x.goal/100+
+x.assist/100-x.giallo/200;
+x.atteso=x.fv*(1-x.sv/100);
+return x;
+};
+
+const card21=card;
+card=function(p){
+return card21(p).replace("</article>",
+`<hr>
+<p>Fantavoto atteso se a voto:
+<strong>${p.fv.toFixed(2)}</strong></p>
+${bar("Rischio senza voto",p.sv)}
+${bar("Ammonizione simulata",p.giallo)}
+</article>`);
+};
+
+function bonusDifesa(media){
+let bonus=0;
+cfg.soglie.forEach((s,i)=>{
+if(media>=s)bonus=cfg.bonus[i];
+});
+return bonus;
+}
+
+function mister22(){
+return teams.map((t,i)=>{
+let seed=(i*17+round*13)%51;
+let v=25+seed;
+let p=20+seed%11;
+let s=100-v-p;
+let gol=0.15+seed%10/100;
+let assist=0.1+seed%8/100;
+let giallo=0.15;
+let rosso=0.02;
+let punti=(3*v+p)/100+
+gol+assist*0.5-giallo*0.5-rosso-0.05;
+return {t,i,v,p,s,punti};
+}).sort((a,b)=>b.punti-a.punti);
+}
+
+function valuta22(x){
+let dif=0,media=0;
+let cap=x.selected.slice().sort(
+(a,b)=>b.atteso-a.atteso)[0];
+
+if(cfg.difesa&&x.groups[0].length&&
+x.groups[1].length>=4){
+let d=x.groups[1].slice().sort(
+(a,b)=>b.media-a.media).slice(0,3);
+media=(x.groups[0][0].media+
+d.reduce((s,p)=>s+p.media,0))/4;
+let prob=x.groups[0].concat(x.groups[1])
+.reduce((s,p)=>s*(1-p.sv/100),1);
+dif=bonusDifesa(media)*prob;
+}
+
+let capBonus=cfg.capitano&&cap?
+Math.max(0,cap.media-6)*0.5*
+(1-cap.sv/100):0;
+
+return {...x,dif,media,cap,capBonus,
+tot22:x.selected.reduce(
+(s,p)=>s+p.atteso,0)+dif+capBonus};
+}
+
+const calc21=calculate;
+calculate=function(ps,m){
+let x=calc21(ps,m);
+let counts=[1,...m.split("-").map(Number)];
+x.groups=["P","D","C","A"].map((r,i)=>
+ps.filter(p=>p.r===r).sort((a,b)=>
+b.atteso-a.atteso).slice(0,counts[i]));
+x.selected=x.groups.flat();
+x.count=x.selected.length;
+x.total=x.selected.reduce(
+(s,p)=>s+p.score,0);
+return valuta22(x);
+};
+
+const lineup21=lineup;
+lineup=function(ps){
+let squad=ps.filter(p=>rosa.includes(p.id));
+let choices=modules.map(m=>calculate(squad,m))
+.sort((a,b)=>b.count-a.count||
+b.tot22-a.tot22);
+let best=modulo==="Auto"?choices[0]:
+calculate(squad,modulo);
+
+let old=modulo;
+modulo=best.m;
+let html=lineup21(ps);
+modulo=old;
+
+if(old==="Auto"){
+html=html.replace(
+'value="Auto"','value="Auto" selected')
+.replace(`value="${best.m}" selected`,
+`value="${best.m}"`);
+}
+
+let mister=mister22().find(
+m=>cfg.mister.includes(m.i));
+
+return html+`<article>
+<h3>Analisi formazione 2.2</h3>
+<p>Modulo consigliato:
+<strong>${best.m}</strong></p>
+<p>Punteggio atteso demo:
+<strong>${(best.tot22+
+(cfg.allenatore&&mister?
+mister.punti:0)).toFixed(2)}</strong></p>
+<p>Media difesa stimata:
+${best.media.toFixed(2)}</p>
+<p>Modificatore atteso:
+<strong>+${best.dif.toFixed(2)}</strong></p>
+<p>Capitano: <strong>${
+cfg.capitano&&best.cap?
+best.cap.n:"Disattivato o assente"
+}</strong></p>
+<p>Allenatore: <strong>${
+cfg.allenatore?
+(mister?mister.t:"Da selezionare"):
+"Disattivato"}</strong></p>
+<small>Stime simulate, non risultati reali.</small>
+</article>`;
+};
+
+window.fpToggle22=function(k,v){
+cfg[k]=v;
+salva22();render();
+};
+
+window.fpMister22=function(i){
+cfg.mister=cfg.mister.includes(i)?
+cfg.mister.filter(x=>x!==i):
+[...cfg.mister,i];
+salva22();render();
+};
+
+window.fpBonus22=function(k,i,v){
+if(v==="")return;
+cfg[k][i]=Number(v);
+salva22();render();
+};
+
+const render21=render;
+render=function(){
+let extra=["Allenatori","Impostazioni"];
+if(!extra.includes(tab)){
+render21();
+}else{
+document.getElementById("round").textContent=
+round+"ª giornata";
+document.getElementById("nav").innerHTML=
+["Formazioni","Top player","Chi schiero?",
+"La mia rosa","Statistiche","Storico"]
+.map(t=>`<button onclick="tab='${t}';
+query='';role='Tutti';render()">${t}</button>`)
+.join("");
+
+if(tab==="Allenatori"){
+main.innerHTML=`<h2>Allenatori</h2>
+<p>Premi la stella per aggiungere
+un allenatore alla tua rosa.</p>
+<small>Squadre e probabilità dimostrative.</small>`+
+mister22().map(m=>`<article>
+<div class="line"><b>${m.t}</b>
+<button onclick="fpMister22(${m.i})">
+${cfg.mister.includes(m.i)?"★":"☆"}
+</button></div>
+<p>Punti attesi:
+<strong>+${m.punti.toFixed(2)}</strong></p>
+${bar("Vittoria",m.v)}
+${bar("Pareggio",m.p)}
+${bar("Sconfitta",m.s)}
+</article>`).join("");
+}else{
+main.innerHTML=`<h2>Regolamento personalizzato</h2>
+<article>
+${["difesa","capitano","allenatore"].map(k=>
+`<label>${k.toUpperCase()}
+<button onclick="fpToggle22('${k}',${!cfg[k]})">
+${cfg[k]?"ATTIVO":"DISATTIVO"}
+</button></label>`).join("")}
+<h3>Modificatore difesa</h3>
+${cfg.soglie.map((s,i)=>`
+<label>Fascia ${i+1} · Media minima
+<input type="number" min="0" max="10"
+step="0.1" value="${s}"
+onchange="fpBonus22('soglie',${i},this.value)">
+Punti bonus
+<input type="number" min="0" max="20"
+value="${cfg.bonus[i]}"
+onchange="fpBonus22('bonus',${i},this.value)">
+</label>`).join("")}
+<small>Impostazioni iniziali:
+6 = +1, 6.5 = +3, 7 = +5.</small>
+</article>`;
+}
+}
+
+document.getElementById("nav").insertAdjacentHTML(
+"beforeend",extra.map(t=>
+`<button class="${tab===t?"active":""}"
+onclick="tab='${t}';render()">${t}</button>`)
+.join(""));
+
+if(tab==="Chi schiero?"){
+let ps=players(),x=ps[a],y=ps[b];
+let best=x.atteso>=y.atteso?x:y;
+main.insertAdjacentHTML("afterbegin",
+`<article>
+<h3>Testa a Testa 2.2</h3>
+<p>Consiglio per punteggio atteso:
+<strong>${best.n}</strong></p>
+<p>${x.n}: ${x.atteso.toFixed(2)} punti
+· SV ${x.sv}%</p>
+<p>${y.n}: ${y.atteso.toFixed(2)} punti
+· SV ${y.sv}%</p>
+<small>Confronto dimostrativo basato
+sul fantavoto e sul rischio senza voto.</small>
+</article>`);
+}
+};
+
+render();
+})();
+</script>
+
 </body>
 </html>
