@@ -853,5 +853,321 @@ render();
 })();
 </script>
 
+<script>
+/* FANTAPERCENTO 2.3.1 */
+(function(){
+
+function cfg231(){
+let c={capitano:true,allenatore:true,
+difesa:true,mister:[],bonus:[1,3,5]};
+try{
+Object.assign(c,JSON.parse(
+localStorage.getItem("fpConfig22")||"{}"));
+}catch(e){}
+return c;
+}
+
+function esc231(s){
+return String(s).replace(/[&<>"']/g,
+x=>({"&":"&amp;","<":"&lt;",
+">":"&gt;",'"':"&quot;",
+"'":"&#39;"}[x]));
+}
+
+function num231(n){
+return Number(n||0).toFixed(2);
+}
+
+function percent231(values){
+let sum=values.reduce((a,b)=>a+b,0);
+if(!sum)return values.map(()=>0);
+let exact=values.map(v=>v*100/sum);
+let result=exact.map(Math.floor);
+let rest=100-result.reduce((a,b)=>a+b,0);
+let order=exact.map((v,i)=>({
+i,f:v-result[i]
+})).sort((a,b)=>b.f-a.f);
+for(let i=0;i<rest;i++){
+result[order[i].i]++;
+}
+return result;
+}
+
+function coach231(c){
+return teams.map((t,i)=>{
+let seed=(i*17+round*13)%51;
+let v=25+seed;
+let p=Math.min(20+seed%11,100-v);
+let gol=0.15+seed%10/100;
+let assist=0.1+seed%8/100;
+let punti=(3*v+p)/100+
+gol+assist*0.5-0.145;
+return {t,i,punti};
+}).filter(m=>c.mister.includes(m.i))
+.sort((a,b)=>b.punti-a.punti)[0];
+}
+
+let style=document.createElement("style");
+
+style.textContent=`
+.fp231field{
+background:repeating-linear-gradient(
+0deg,#28563a 0px,#28563a 60px,
+#2d6040 60px,#2d6040 120px);
+border:2px solid #82aa86;
+border-radius:16px;
+padding:14px 5px;
+margin:15px 0;
+}
+.fp231row{
+display:flex;
+justify-content:space-evenly;
+gap:3px;
+margin:18px 0;
+}
+.fp231player{
+flex:1;
+min-width:0;
+text-align:center;
+font-size:11px;
+}
+.fp231shirt{
+font-size:28px;
+position:relative;
+display:inline-block;
+}
+.fp231captain{
+position:absolute;
+right:-8px;
+top:0;
+background:#f0cb62;
+color:#17251b;
+border-radius:50%;
+width:19px;
+height:19px;
+font-size:12px;
+font-weight:bold;
+line-height:19px;
+}
+.fp231name{
+overflow-wrap:anywhere;
+margin:4px 0;
+}
+.fp231value{
+color:#a3ed72;
+font-weight:bold;
+}
+.fp231coach{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:8px;
+background:#203126;
+border:1px solid #536b57;
+border-radius:12px;
+padding:14px;
+}
+`;
+
+document.head.appendChild(style);
+
+function field231(best,c){
+let coach=coach231(c);
+
+return `
+<h3>Formazione in campo ·
+${esc231(best.m)}</h3>
+
+<div class="fp231field">
+${best.groups.map(group=>`
+<div class="fp231row">
+${group.map(p=>`
+<div class="fp231player">
+<div class="fp231shirt">
+${p.r==="P"?"🟨":"👕"}
+${c.capitano&&best.cap&&
+best.cap.id===p.id?
+'<span class="fp231captain">C</span>':""}
+</div>
+<div class="fp231name">
+${esc231(p.n)}
+</div>
+<div class="fp231value">
+${num231(p.atteso)}
+</div>
+</div>`).join("")}
+</div>`).join("")}
+</div>
+
+<div class="fp231coach">
+<div>
+<small>ALLENATORE</small>
+<p><strong>${c.allenatore?
+(coach?esc231(coach.t):
+"Da selezionare"):
+"Disattivato"}</strong></p>
+</div>
+<strong>${c.allenatore&&coach?
+"+"+num231(coach.punti):"—"}</strong>
+</div>
+<p><small>C = Capitano.
+Numeri sotto i giocatori:
+fantapunti attesi demo.</small></p>`;
+}
+
+function findCard231(title){
+return Array.from(
+main.querySelectorAll("article"))
+.find(el=>{
+let h=el.querySelector("h3");
+return h&&h.textContent.trim()===title;
+});
+}
+
+const render23=render;
+
+render=function(){
+
+render23();
+
+document.title="FantaPercento 2.3.1";
+
+let tag=document.querySelector(".tag");
+if(tag)tag.textContent=
+"FANTASY FOOTBALL · VERSIONE 2.3.1";
+
+let c=cfg231();
+
+if(tab==="La mia rosa"){
+
+let ps=players().filter(
+p=>rosa.includes(p.id));
+
+let choices=modules.map(
+m=>calculate(ps,m))
+.sort((a,b)=>b.count-a.count||
+b.tot22-a.tot22);
+
+let best=modulo==="Auto"?choices[0]:
+calculate(ps,modulo);
+
+if(best){
+
+let target=findCard231(
+"Analisi formazione 2.3");
+
+let oldField=main.querySelector(
+".pitch,.field,.campo");
+
+if(oldField&&
+!oldField.querySelector("button,select,input")){
+oldField.innerHTML=field231(best,c);
+}else if(target){
+target.insertAdjacentHTML("beforebegin",
+"<article>"+field231(best,c)+"</article>");
+}
+
+if(target&&best.fasce){
+
+let h=Array.from(
+target.querySelectorAll("h3"))
+.find(e=>e.textContent.trim()===
+"Probabilità modificatore");
+
+if(h){
+let next=h.nextElementSibling;
+while(next&&next.tagName!=="SMALL"){
+let after=next.nextElementSibling;
+next.remove();
+next=after;
+}
+
+let f=percent231(best.fasce);
+
+h.insertAdjacentHTML("afterend",
+bar("Nessun bonus",f[0])+
+bar("+"+c.bonus[0]+" punti",f[1])+
+bar("+"+c.bonus[1]+" punti",f[2])+
+bar("+"+c.bonus[2]+" punti",f[3]));
+}
+}
+}
+}
+
+if(tab==="Chi schiero?"){
+
+let old=findCard231("Testa a Testa 2.2");
+let current=findCard231("Testa a Testa 2.3");
+
+let ps=players();
+let x=ps[a],y=ps[b];
+
+if(current&&x&&y){
+
+let matches=Array.from(
+current.textContent.matchAll(
+/(\d+(?:[.,]\d+)?)\s*%/g));
+
+let values=matches.slice(0,3)
+.map(m=>Number(m[1].replace(",",".")));
+
+if(values.length===3){
+
+let f=percent231(values);
+let best=f[0]>=f[1]?x:y;
+
+current.innerHTML=`
+<h3>Testa a Testa</h3>
+
+${bar(esc231(x.n),f[0])}
+${bar(esc231(y.n),f[1])}
+${bar("Pareggio",f[2])}
+
+<hr>
+
+<p><strong>${esc231(x.n)}</strong></p>
+<p>Fantavoto atteso:
+<strong>${num231(x.atteso)}</strong>
+· SV ${x.sv}%</p>
+
+<p><strong>${esc231(y.n)}</strong></p>
+<p>Fantavoto atteso:
+<strong>${num231(y.atteso)}</strong>
+· SV ${y.sv}%</p>
+
+<hr>
+
+<p>Giocatore consigliato:
+<strong>${esc231(best.n)}</strong></p>
+
+<small>Probabilità dimostrative.
+Un giocatore con voto prevale
+su un giocatore senza voto.</small>`;
+}
+
+if(old)old.remove();
+
+let selects=main.querySelectorAll("select");
+
+if(selects.length>=2){
+let second=selects[1];
+let parent=second.closest("article");
+
+if(parent&&parent!==current){
+parent.insertAdjacentElement(
+"afterend",current);
+}else{
+second.insertAdjacentElement(
+"afterend",current);
+}
+}
+}
+}
+};
+
+render();
+})();
+</script>
+
 </body>
 </html>
